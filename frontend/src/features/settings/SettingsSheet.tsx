@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, RefreshCw, Server, Smartphone, XCircle } from 'lucide-react';
-import { getApiBaseUrl, setApiBaseUrl } from '../../shared/api/client';
+import { CheckCircle2, KeyRound, RefreshCw, Server, Smartphone, XCircle } from 'lucide-react';
+import { getApiBaseUrl, getAppKey, setApiBaseUrl, setAppKey } from '../../shared/api/client';
 import { api } from '../../shared/api/endpoints';
 import { BottomSheet } from '../../shared/components/BottomSheet';
 import {
@@ -20,12 +20,14 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
   const syncStaking = useSyncStaking();
 
   const [serverUrl, setServerUrl] = useState('');
+  const [appKeyInput, setAppKeyInput] = useState('');
   const [testState, setTestState] = useState<'idle' | 'ok' | 'error'>('idle');
   const [testMsg, setTestMsg] = useState('');
 
   useEffect(() => {
     if (open) {
       setServerUrl(getApiBaseUrl());
+      setAppKeyInput(getAppKey());
       setTestState('idle');
       setTestMsg('');
     }
@@ -33,6 +35,7 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
 
   const handleSaveAndTest = async () => {
     setApiBaseUrl(serverUrl);
+    setAppKey(appKeyInput);
     setTestState('idle');
     try {
       const res = await api.health();
@@ -59,17 +62,31 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
             <span>Адрес API сервера (для APK и Web)</span>
           </div>
           <p className="text-xs text-slate-400">
-            Для Web оставьте <code className="text-slate-200">/api/v1</code>. Для Android APK укажите
-            IP вашего компьютера в Wi-Fi (например <code className="text-slate-200">http://192.168.1.50:8000/api/v1</code>)
-            или адрес вашего VPS.
+            Для Web оставьте <code className="text-slate-200">/api/v1</code>. Для Android APK
+            используется <code className="text-slate-200">https://money.savevid.my/api/v1</code>.
           </p>
           <input
             type="url"
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="http://192.168.1.50:8000/api/v1"
+            placeholder="https://money.savevid.my/api/v1"
             className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
           />
+
+          <div className="pt-1 space-y-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+              <KeyRound className="h-3.5 w-3.5 text-amber-400" />
+              <span>Ключ приложения (только для APK, опционально)</span>
+            </label>
+            <input
+              type="password"
+              value={appKeyInput}
+              onChange={(e) => setAppKeyInput(e.target.value)}
+              placeholder="Встроен в APK при сборке"
+              className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
           <div className="flex gap-2">
             <button
               type="button"
@@ -82,7 +99,9 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
               type="button"
               onClick={() => {
                 setApiBaseUrl('');
+                setAppKey('');
                 setServerUrl(getApiBaseUrl());
+                setAppKeyInput(getAppKey());
                 invalidate();
               }}
               className="rounded-xl bg-slate-800 hover:bg-slate-700 px-3 py-2.5 text-xs text-slate-300"

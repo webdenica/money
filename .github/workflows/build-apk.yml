@@ -34,6 +34,9 @@ jobs:
           java-version: "21"
       - name: Install, lint, test, and build frontend
         working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://money.savevid.my/api/v1' }}
+          VITE_APP_KEY: ${{ secrets.VITE_APP_KEY }}
         run: |
           npm ci
           npm run lint

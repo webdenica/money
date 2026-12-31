@@ -1,143 +1,111 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  Coins,
-  Landmark,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { Transaction } from '../../entities/types';
 import { api } from '../../shared/api/endpoints';
-import {
-  useInvalidatePortfolio,
-  useTransactions,
-} from '../../shared/hooks/usePortfolioQueries';
-import { formatCoinQty, formatDateShort, formatUsd } from '../../shared/utils/format';
+import { BottomSheet } from '../../shared/components/BottomSheet';
+import { useInvalidatePortfolio, useTransactions } from '../../shared/hooks/usePortfolioQueries';
+import { formatDateShort, formatUsd } from '../../shared/utils/format';
+import { TransactionRow } from './TransactionRow';
 
-const FILTERS: { id: string; label: string }[] = [
-  { id: '', label: 'Все' },
-  { id: 'income', label: 'Доходы' },
-  { id: 'expense', label: 'Расходы' },
-  { id: 'transfer', label: 'Переводы' },
-  { id: 'crypto_buy', label: 'Покупки крипты' },
-  { id: 'deposit_extend', label: 'Вклады' },
-  { id: 'staking_accrual', label: 'Стейкинг' },
+const filters = [
+  ['', 'Все'],
+  ['income', 'Доходы'],
+  ['expense', 'Расходы'],
+  ['transfer', 'Переводы'],
+  ['crypto_buy', 'Покупка'],
+  ['crypto_sell', 'Продажа'],
+  ['deposit_open', 'Открытие вклада'],
+  ['deposit_extend', 'Продление'],
+  ['deposit_withdraw', 'Вывод'],
+  ['staking_accrual', 'Стейкинг'],
 ];
 
 export function HistoryPage() {
   const [filter, setFilter] = useState('');
-  const { data: txs = [] } = useTransactions(filter || undefined);
+  const [search, setSearch] = useState('');
+  const [removing, setRemoving] = useState<Transaction | null>(null);
+  const { data, isError } = useTransactions(filter || undefined);
   const invalidate = useInvalidatePortfolio();
-
-  const delMutation = useMutation({
+  const remove = useMutation({
     mutationFn: api.deleteTransaction,
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      setRemoving(null);
+    },
   });
-
-  const getVisual = (type: Transaction['tx_type']) => {
-    switch (type) {
-      case 'income':
-        return { icon: ArrowDownLeft, cls: 'bg-emerald-500/15 text-emerald-300', sign: '+' };
-      case 'expense':
-        return { icon: ArrowUpRight, cls: 'bg-rose-500/15 text-rose-300', sign: '-' };
-      case 'transfer':
-        return { icon: ArrowLeftRight, cls: 'bg-sky-500/15 text-sky-300', sign: '' };
-      case 'crypto_buy':
-      case 'crypto_sell':
-        return { icon: Coins, cls: 'bg-violet-500/15 text-violet-300', sign: '' };
-      case 'staking_accrual':
-        return { icon: Sparkles, cls: 'bg-sky-500/15 text-sky-300', sign: '+' };
-      default:
-        return { icon: Landmark, cls: 'bg-emerald-500/15 text-emerald-300', sign: '+' };
-    }
-  };
+  const query = search.trim().toLowerCase();
+  const results = data?.filter((tx) =>
+    [tx.category, tx.note, tx.location, tx.amount_usd].some((value) => value?.toLowerCase().includes(query)),
+  );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-white">История операций</h1>
-        <p className="text-xs text-slate-400">Все доходы, траты, переводы, покупки крипты и начисления</p>
+    <div className="space-y-5">
+      <div className="page-title">
+        <h1>История операций</h1>
+        <label className="search-box">
+          <Search size={17} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Поиск в последних 150 записях"
+            aria-label="Поиск в последних 150 записях"
+          />
+        </label>
       </div>
-
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-              filter === f.id
-                ? 'bg-emerald-500 text-slate-950 font-semibold'
-                : 'bg-slate-800/80 text-slate-400 hover:text-white'
-            }`}
-          >
-            {f.label}
+      <div className="filters no-scrollbar">
+        {filters.map(([type, label]) => (
+          <button key={type} aria-pressed={type === filter} onClick={() => setFilter(type)}>
+            {label}
           </button>
         ))}
       </div>
-
-      {txs.length === 0 ? (
-        <div className="glass-card rounded-3xl p-6 text-center text-xs text-slate-400">
-          Операций пока нет — нажмите «+» чтобы добавить доход, расход, перевод или покупку крипты.
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {txs.map((tx) => {
-            const v = getVisual(tx.tx_type);
-            const Icon = v.icon;
-            return (
-              <div
-                key={tx.id}
-                className="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3"
+      <section className="panel">
+        {results?.map((tx) => (
+          <TransactionRow
+            key={tx.id}
+            tx={tx}
+            onDelete={() => {
+              remove.reset();
+              setRemoving(tx);
+            }}
+          />
+        ))}
+        {!results?.length && (
+          <p className="unavailable">
+            {isError
+              ? 'История недоступна'
+              : !data
+                ? 'Загрузка…'
+                : filter || query
+                  ? 'Нет операций по этим условиям'
+                  : 'Здесь появится ваша первая операция.'}
+          </p>
+        )}
+      </section>
+      <BottomSheet open={!!removing} title="Удалить запись?" onClose={() => setRemoving(null)}>
+        {removing && (
+          <>
+            <p>
+              {removing.category} · {formatUsd(removing.amount_usd)} · {formatDateShort(removing.occurred_at)}
+            </p>
+            {remove.isError && <p className="loss mt-3">{remove.error.message}</p>}
+            <div className="flex gap-3 mt-5">
+              <button className="primary" onClick={() => setRemoving(null)}>
+                Отмена
+              </button>
+              <button
+                className="loss px-4"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(removing.id)}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`h-10 w-10 shrink-0 rounded-2xl flex items-center justify-center ${v.cls}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">{tx.category}</p>
-                    <p className="text-xs text-slate-400 truncate">
-                      {tx.note || tx.location || formatDateShort(tx.occurred_at)}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {formatDateShort(tx.occurred_at)}
-                      {tx.coin_quantity ? ` · ${formatCoinQty(tx.coin_quantity)} монет` : ''}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`text-sm font-bold tabular-nums ${
-                      v.sign === '+'
-                        ? 'text-emerald-400'
-                        : v.sign === '-'
-                          ? 'text-rose-400'
-                          : 'text-white'
-                    }`}
-                  >
-                    {v.sign}
-                    {formatUsd(tx.amount_usd)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => delMutation.mutate(tx.id)}
-                    aria-label="Удалить запись"
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                Удалить
+              </button>
+            </div>
+          </>
+        )}
+      </BottomSheet>
     </div>
   );
 }

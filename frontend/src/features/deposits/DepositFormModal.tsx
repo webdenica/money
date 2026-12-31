@@ -124,7 +124,7 @@ export function DepositFormModal({
     const days = Math.max(1, Math.round((endMs - startMs) / 86400_000));
     const termProfitCoin = p * rate * (days / 365);
     return {
-      label: `По окончанию (${days} дн.) получите`,
+      label: `К концу срока (${days} дн.)`,
       profitCoin: termProfitCoin,
       profitUsd: termProfitCoin * price,
       monthlyUsd: ((p * rate) / 12) * price,
@@ -241,7 +241,7 @@ export function DepositFormModal({
               >
                 {coins.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.symbol} ({c.name})
+                    {c.symbol}
                   </option>
                 ))}
               </select>
@@ -354,20 +354,23 @@ export function DepositFormModal({
         {!editing && accounts.length > 0 && (
           <div>
             <label className="block text-xs text-slate-400 mb-1.5">
-              Списать со счёта (необязательно — если деньги уже там учтены)
+              Источник средств
             </label>
             <select
               value={deductAccountId}
               onChange={(e) => setDeductAccountId(e.target.value)}
               className="w-full rounded-2xl bg-slate-900/90 border border-slate-700/70 px-3 py-2.5 text-xs text-slate-200"
             >
-              <option value="">Не списывать (просто зафиксировать существующий вклад)</option>
+              <option value="">Без списания со счёта</option>
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  Списать с «{acc.name}» ({formatUsd(acc.balance)})
+                  {acc.name} · {formatUsd(acc.balance)}
                 </option>
               ))}
             </select>
+            <p className="text-xs text-slate-400 mt-1.5">
+              {deductAccountId ? 'Сумма вклада спишется с выбранного счёта.' : 'Выберите счёт, если сумма вклада уже учтена на его балансе.'}
+            </p>
           </div>
         )}
 

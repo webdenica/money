@@ -33,8 +33,8 @@ export function QuickOperationSheet({
 
   const [mode, setMode] = useState<QuickOpMode>(initialMode);
   const [amount, setAmount] = useState('');
-  const [accountId, setAccountId] = useState<number>(0);
-  const [targetAccountId, setTargetAccountId] = useState<number>(0);
+  const [source, setSource] = useState<number>();
+  const [target, setTarget] = useState<number>();
   const [category, setCategory] = useState('Еда');
   const [note, setNote] = useState('');
   const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy');
@@ -46,6 +46,8 @@ export function QuickOperationSheet({
   useEffect(() => {
     if (open) {
       setMode(initialMode);
+      setSource(undefined);
+      setTarget(undefined);
       setErrorMsg(null);
       setAmount('');
       setCoinQty('');
@@ -54,22 +56,10 @@ export function QuickOperationSheet({
     }
   }, [open, initialMode]);
 
-  useEffect(() => {
-    if (!accounts.length) return;
-    const card = accounts.find((a) => a.account_type === 'card') ?? accounts[0];
-    const main = accounts.find((a) => a.is_default_main) ?? accounts[0];
-    if (mode === 'expense') {
-      setAccountId(card.id);
-    } else if (mode === 'income') {
-      setAccountId(main.id);
-    } else if (!accountId) {
-      setAccountId(main.id);
-    }
-    if (!targetAccountId || targetAccountId === main.id) {
-      const alt = accounts.find((a) => a.id !== main.id) ?? accounts[0];
-      setTargetAccountId(alt.id);
-    }
-  }, [accounts, mode, accountId, targetAccountId]);
+  const preferred = accounts.find(a => mode === 'expense' ? a.account_type === 'card' : a.is_default_main);
+  const accountId = source ?? preferred?.id ?? accounts[0]?.id ?? 0;
+  const destinations = accounts.filter(a => a.id !== accountId);
+  const targetAccountId = destinations.find(a => a.id === target)?.id ?? destinations[0]?.id ?? 0;
 
   useEffect(() => {
     if (!coins.length || coinId) return;
@@ -135,6 +125,10 @@ export function QuickOperationSheet({
       setErrorMsg('Введите сумму больше $0');
       return;
     }
+    if (!accountId || (mode === 'transfer' && !targetAccountId)) {
+      setErrorMsg(mode === 'transfer' ? 'Для перевода нужны два разных счёта' : 'Сначала добавьте счёт');
+      return;
+    }
     mutation.mutate();
   };
 
@@ -142,7 +136,7 @@ export function QuickOperationSheet({
     { id: 'expense', label: 'Расход', icon: ArrowUpRight, activeCls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
     { id: 'income', label: 'Доход', icon: ArrowDownLeft, activeCls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
     { id: 'transfer', label: 'Перевод', icon: ArrowLeftRight, activeCls: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
-    { id: 'crypto', label: 'Крипта', icon: Coins, activeCls: 'bg-violet-500/20 text-violet-300 border-violet-500/40' },
+    { id: 'crypto', label: 'Обмен', icon: Coins, activeCls: 'bg-violet-500/20 text-violet-300 border-violet-500/40' },
   ];
 
   const categories = mode === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -152,7 +146,6 @@ export function QuickOperationSheet({
       open={open}
       onClose={onClose}
       title="Новая операция"
-      subtitle="Все суммы в USD ($), балансы обновятся сразу"
     >
       <div className="grid grid-cols-4 gap-1.5 mb-4">
         {tabs.map((tab) => {
@@ -162,8 +155,12 @@ export function QuickOperationSheet({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={active}
               onClick={() => {
+                if (active) return;
                 setMode(tab.id);
+                setSource(undefined);
+                setTarget(undefined);
                 setErrorMsg(null);
                 if (tab.id === 'income') setCategory('Зарплата');
                 if (tab.id === 'expense') setCategory('Еда');
@@ -183,12 +180,13 @@ export function QuickOperationSheet({
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs text-slate-400 mb-1.5">Сумма (USD)</label>
+          <label htmlFor="operation-amount" className="block text-xs text-slate-400 mb-1.5">Сумма (USD)</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl font-bold text-slate-400">
               $
             </span>
             <input
+              id="operation-amount"
               type="number"
               inputMode="decimal"
               step="any"
@@ -223,7 +221,7 @@ export function QuickOperationSheet({
         )}
 
         <div>
-          <label className="block text-xs text-slate-400 mb-1.5">
+          <label htmlFor="operation-account" className="block text-xs text-slate-400 mb-1.5">
             {mode === 'income'
               ? 'На какой счёт зачислить'
               : mode === 'transfer'
@@ -235,13 +233,14 @@ export function QuickOperationSheet({
                   : 'С какого счёта списать'}
           </label>
           <select
+            id="operation-account"
             value={accountId}
-            onChange={(e) => setAccountId(Number(e.target.value))}
+            onChange={(e) => setSource(Number(e.target.value))}
             className="w-full rounded-2xl bg-slate-900/90 border border-slate-700/70 px-3.5 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none"
           >
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
-                {acc.name} ({acc.location}) — {formatUsd(acc.balance)}
+                {acc.name} — {formatUsd(acc.balance)} · {acc.location}
               </option>
             ))}
           </select>
@@ -249,15 +248,16 @@ export function QuickOperationSheet({
 
         {mode === 'transfer' && (
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">На какой счёт перевести</label>
+            <label htmlFor="operation-target" className="block text-xs text-slate-400 mb-1.5">На какой счёт перевести</label>
             <select
+              id="operation-target"
               value={targetAccountId}
-              onChange={(e) => setTargetAccountId(Number(e.target.value))}
+              onChange={(e) => setTarget(Number(e.target.value))}
               className="w-full rounded-2xl bg-slate-900/90 border border-slate-700/70 px-3.5 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none"
             >
-              {accounts.map((acc) => (
+              {destinations.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name} ({acc.location}) — {formatUsd(acc.balance)}
+                  {acc.name} — {formatUsd(acc.balance)} · {acc.location}
                 </option>
               ))}
             </select>

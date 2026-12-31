@@ -5,13 +5,13 @@ import {
   ChevronDown,
   ChevronUp,
   History,
-  Percent,
+  Pencil,
   Plus,
   RefreshCw,
   Repeat,
-  Sparkles,
 } from 'lucide-react';
 import type { YieldPosition } from '../../entities/types';
+import { AssetBanner } from '../../shared/components/AssetBanner';
 import { CoinBadge } from '../../shared/components/CoinBadge';
 import { CountdownTimer } from '../../shared/components/CountdownTimer';
 import {
@@ -20,12 +20,7 @@ import {
   useSyncStaking,
   useYieldPositions,
 } from '../../shared/hooks/usePortfolioQueries';
-import {
-  formatCoinQty,
-  formatDateShort,
-  formatUsd,
-  num,
-} from '../../shared/utils/format';
+import { formatCoinQty, formatDateShort, formatUsd, num } from '../../shared/utils/format';
 import { DepositActionsModal } from './DepositActionsModal';
 import { DepositFormModal, type DepositPreset } from './DepositFormModal';
 
@@ -64,63 +59,34 @@ export function DepositsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Summary */}
-      <section className="glass-card rounded-3xl p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs text-slate-400">Вклады и стейкинг под %</p>
-            <h1 className="text-3xl font-extrabold text-white tabular-nums mt-0.5">
-              {formatUsd(totalDepositsUsd + totalStakingUsd)}
-            </h1>
-            <p className="text-xs text-emerald-400 tabular-nums mt-1">
-              Пассивный доход: +{formatUsd(totalMonthlyPassive)} / мес
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => syncStaking.mutate(undefined)}
-            disabled={syncStaking.isPending}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 px-3 py-2 text-xs font-medium text-sky-200 transition"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncStaking.isPending ? 'animate-spin' : ''}`} />
-            24ч синк
-          </button>
-        </div>
-
-        {/* Quick Preset Creation Row */}
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => openPreset('usdt_deposit')}
-            className="rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 py-2.5 px-2 text-xs font-semibold text-emerald-200 flex items-center justify-center gap-1 transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            USDT вклад
-          </button>
-          <button
-            type="button"
-            onClick={() => openPreset('crypto_deposit')}
-            className="rounded-2xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 py-2.5 px-2 text-xs font-semibold text-violet-200 flex items-center justify-center gap-1 transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            ETH / SOL %
-          </button>
-          <button
-            type="button"
-            onClick={() => openPreset('gram_staking')}
-            className="rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 py-2.5 px-2 text-xs font-semibold text-sky-200 flex items-center justify-center gap-1 transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            GRAM 24ч
-          </button>
-        </div>
-      </section>
+      <AssetBanner
+        variant="deposit"
+        amount={totalDepositsUsd + totalStakingUsd}
+        detail={
+          <>
+            Пассивный доход <b className="gain">{formatUsd(totalMonthlyPassive)} / мес</b>
+          </>
+        }
+      >
+        <button type="button" onClick={() => openPreset('usdt_deposit')}>
+          <Plus className="h-3.5 w-3.5" />
+          Вклад USDT
+        </button>
+        <button type="button" onClick={() => openPreset('crypto_deposit')}>
+          <Plus className="h-3.5 w-3.5" />
+          ETH / SOL
+        </button>
+        <button type="button" onClick={() => openPreset('gram_staking')}>
+          <Plus className="h-3.5 w-3.5" />
+          Стейкинг GRAM
+        </button>
+      </AssetBanner>
 
       {/* Deposits Section (Monthly Accrual) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-200">
-            Вклады с ежемесячным начислением ({deposits.length})
+            Вклады <span className="text-slate-400">{deposits.length}</span>
           </h2>
           <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
             <input
@@ -135,10 +101,10 @@ export function DepositsPage() {
 
         {deposits.length === 0 ? (
           <div className="glass-card rounded-2xl p-5 text-center text-xs text-slate-400">
-            Добавьте вклад USDT, ETH или SOL под % — здесь появится таймер окончания, сумма к получению и кнопки «Продлить» / «Забрать».
+            Выберите USDT или ETH / SOL выше, чтобы добавить первый вклад.
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div className="yield-grid">
             {deposits.map((pos) => {
               const isExpanded = expandedId === pos.id;
               return (
@@ -174,7 +140,7 @@ export function DepositsPage() {
                       }}
                       className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 px-2.5 py-1.5 text-xs font-bold text-emerald-300 tabular-nums transition"
                     >
-                      <Percent className="h-3 w-3" />
+                      <Pencil className="h-3 w-3" />
                       {num(pos.apy_percent).toFixed(2)}%
                     </button>
                   </div>
@@ -191,7 +157,7 @@ export function DepositsPage() {
                       </p>
                     </div>
                     <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3">
-                      <p className="text-[11px] text-emerald-300/90">По окончанию получу</p>
+                      <p className="text-[11px] text-emerald-300/90">К концу срока</p>
                       <p className="text-lg font-extrabold text-emerald-300 tabular-nums mt-0.5">
                         {formatUsd(pos.expected_total_payout_usd)}
                       </p>
@@ -276,7 +242,8 @@ export function DepositsPage() {
                               className="flex justify-between rounded-xl bg-emerald-500/10 px-3 py-1.5 text-emerald-200"
                             >
                               <span>
-                                +{formatCoinQty(log.amount_coin)} {pos.coin_symbol} ({formatUsd(log.amount_usd)})
+                                +{formatCoinQty(log.amount_coin)} {pos.coin_symbol} (
+                                {formatUsd(log.amount_usd)})
                               </span>
                               <span className="opacity-70">{formatDateShort(log.accrued_at)}</span>
                             </div>
@@ -294,17 +261,29 @@ export function DepositsPage() {
 
       {/* Staking Section (GRAM 24h Daily Auto-Accrual) */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-sky-400" />
-          Стейкинг с автообновлением каждые 24ч ({stakings.length})
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2>
+            Стейкинг <span className="text-slate-400">{stakings.length}</span>
+          </h2>
+          <button
+            onClick={() => syncStaking.mutate(undefined)}
+            disabled={syncStaking.isPending}
+            className="more"
+          >
+            <RefreshCw size={15} className={syncStaking.isPending ? 'animate-spin' : ''} /> Обновить
+          </button>
+        </div>
+        {syncStaking.isError && <p className="loss text-xs">Не удалось обновить начисления</p>}
+        {syncStaking.data && (
+          <p className="gain text-xs">Начислено: {formatUsd(syncStaking.data.total_profit_usd)}</p>
+        )}
 
         {stakings.length === 0 ? (
           <div className="glass-card rounded-2xl p-5 text-center text-xs text-slate-400">
-            Нажмите «+ GRAM 24ч» выше — баланс будет обновляться каждые сутки автоматически по текущей ставке %.
+            Добавьте стейкинг GRAM. Проценты будут начисляться каждые 24 часа.
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div className="yield-grid">
             {stakings.map((pos) => (
               <div key={pos.id} className="glass-card rounded-3xl p-4 space-y-3.5">
                 <div className="flex items-start justify-between gap-2">
@@ -325,7 +304,7 @@ export function DepositsPage() {
                     }}
                     className="inline-flex items-center gap-1 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 px-2.5 py-1.5 text-xs font-bold text-sky-300 tabular-nums"
                   >
-                    <Percent className="h-3 w-3" />
+                    <Pencil className="h-3 w-3" />
                     {num(pos.apy_percent).toFixed(2)}%
                   </button>
                 </div>

@@ -4,8 +4,14 @@ import type {
   AnalyticsOverview,
   Coin,
   Holding,
+  NotificationEvent,
+  NotificationIngestResult,
   PriceSource,
   PriceSyncResult,
+  RecurringExpense,
+  RecurringKind,
+  RecurringProcessResult,
+  RecurringSummary,
   StakingSyncResult,
   Transaction,
   YieldPosition,
@@ -23,6 +29,8 @@ export const api = {
     location: string;
     balance: string;
     is_default_main?: boolean;
+    card_last4?: string | null;
+    fx_fee_percent?: string;
     notes?: string;
   }) => apiRequest<Account>('/accounts', { method: 'POST', body: JSON.stringify(body) }),
   updateAccount: (
@@ -32,6 +40,8 @@ export const api = {
       location: string;
       balance: string;
       is_default_main: boolean;
+      card_last4: string | null;
+      fx_fee_percent: string;
       notes: string;
     }>,
   ) => apiRequest<Account>(`/accounts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -206,4 +216,62 @@ export const api = {
   // Analytics
   getAnalyticsOverview: (days = 30) =>
     apiRequest<AnalyticsOverview>(`/analytics/overview?days=${days}`),
+
+  // Automation: Recurring Expenses & Card Notification Sync
+  getRecurringExpenses: () => apiRequest<RecurringSummary>('/automation/recurring'),
+  createRecurringExpense: (body: {
+    name: string;
+    kind: RecurringKind;
+    category: string;
+    amount: string;
+    currency: string;
+    account_id: number;
+    billing_day: number;
+    next_charge_date?: string | null;
+    is_active?: boolean;
+    notes?: string | null;
+  }) => apiRequest<RecurringExpense>('/automation/recurring', { method: 'POST', body: JSON.stringify(body) }),
+  updateRecurringExpense: (
+    id: number,
+    body: Partial<{
+      name: string;
+      kind: RecurringKind;
+      category: string;
+      amount: string;
+      currency: string;
+      account_id: number;
+      billing_day: number;
+      next_charge_date: string;
+      is_active: boolean;
+      notes: string | null;
+    }>,
+  ) => apiRequest<RecurringExpense>(`/automation/recurring/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteRecurringExpense: (id: number) =>
+    apiRequest<void>(`/automation/recurring/${id}`, { method: 'DELETE' }),
+  chargeRecurringNow: (id: number) =>
+    apiRequest<RecurringExpense>(`/automation/recurring/${id}/charge-now`, { method: 'POST' }),
+  processDueRecurring: () =>
+    apiRequest<RecurringProcessResult>('/automation/recurring/process-due', { method: 'POST' }),
+  previewCardNotification: (body: {
+    source_package?: string;
+    title: string;
+    body: string;
+  }) =>
+    apiRequest<NotificationIngestResult>('/automation/notification-preview', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  ingestCardNotification: (body: {
+    source_package?: string;
+    title: string;
+    body: string;
+    notified_at?: string;
+    event_id?: string;
+  }) =>
+    apiRequest<NotificationIngestResult>('/automation/notification-ingest', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getNotificationEvents: (limit = 40) =>
+    apiRequest<NotificationEvent[]>(`/automation/notification-events?limit=${limit}`),
 };

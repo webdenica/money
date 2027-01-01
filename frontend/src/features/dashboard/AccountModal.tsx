@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { CreditCard } from 'lucide-react';
 import type { Account, AccountType } from '../../entities/types';
 import { api } from '../../shared/api/endpoints';
 import { BottomSheet } from '../../shared/components/BottomSheet';
@@ -7,7 +8,7 @@ import { useInvalidatePortfolio } from '../../shared/hooks/usePortfolioQueries';
 
 const LOCATION_SUGGESTIONS: Record<AccountType, string[]> = {
   main_wallet: ['Кошелёк', 'Наличные', 'Сейф', 'Резерв'],
-  card: ['Банковская карта', 'Visa', 'Mastercard', 'Виртуальная карта'],
+  card: ['RedotPay', 'Банковская карта', 'Visa', 'Mastercard', 'Виртуальная карта'],
   usdt_wallet: ['Bybit', 'Binance', 'OKX', 'Trust Wallet', 'Tonkeeper', 'Telegram Wallet'],
 };
 
@@ -24,6 +25,8 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
   const [location, setLocation] = useState('');
   const [balance, setBalance] = useState('0');
   const [isDefaultMain, setIsDefaultMain] = useState(false);
+  const [cardLast4, setCardLast4] = useState('');
+  const [fxFeePercent, setFxFeePercent] = useState('0');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -36,6 +39,8 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
       setLocation(editing.location);
       setBalance(editing.balance);
       setIsDefaultMain(editing.is_default_main);
+      setCardLast4(editing.card_last4 ?? '');
+      setFxFeePercent(editing.fx_fee_percent ?? '0');
       setNotes(editing.notes ?? '');
     } else {
       setName('');
@@ -43,18 +48,24 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
       setLocation('Bybit');
       setBalance('0');
       setIsDefaultMain(false);
+      setCardLast4('');
+      setFxFeePercent('0');
       setNotes('');
     }
   }, [open, editing]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
+      const cleanedLast4 = cardLast4.replace(/\D/g, '').slice(0, 4);
+      const cleanedFee = fxFeePercent.trim() || '0';
       if (editing) {
         return api.updateAccount(editing.id, {
           name,
           location,
           balance,
           is_default_main: isDefaultMain,
+          card_last4: accountType === 'card' ? cleanedLast4 || null : null,
+          fx_fee_percent: accountType === 'card' ? cleanedFee : '0',
           notes: notes.trim() || undefined,
         });
       }
@@ -64,6 +75,8 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
         location,
         balance,
         is_default_main: isDefaultMain,
+        card_last4: accountType === 'card' ? cleanedLast4 || null : null,
+        fx_fee_percent: accountType === 'card' ? cleanedFee : '0',
         notes: notes.trim() || undefined,
       });
     },
@@ -133,7 +146,7 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
           <input
             type="text"
             required
-            placeholder="Например: USDT на Bybit"
+            placeholder={accountType === 'card' ? 'Например: RedotPay' : 'Например: USDT на Bybit'}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded-2xl bg-slate-900/90 border border-slate-700/70 px-3.5 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none"
@@ -176,6 +189,47 @@ export function AccountModal({ open, editing, onClose }: AccountModalProps) {
             className="w-full rounded-2xl bg-slate-900/90 border border-slate-700/70 px-3.5 py-3 text-lg font-bold text-white tabular-nums focus:border-emerald-500 focus:outline-none"
           />
         </div>
+
+        {accountType === 'card' && (
+          <div className="rounded-2xl bg-slate-900/70 border border-slate-700/60 p-3.5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-violet-300">
+              <CreditCard className="h-4 w-4" />
+              <span>Автоучёт уведомлений (Google Кошелёк / RedotPay)</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Последние 4 цифры</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="5697"
+                  value={cardLast4}
+                  onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-mono tracking-widest text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">FX-комиссия (%)</label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="0"
+                  max="20"
+                  placeholder="1.2"
+                  value={fxFeePercent}
+                  onChange={(e) => setFxFeePercent(e.target.value)}
+                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              По последним 4 цифрам (например <code className="text-slate-200">••5697</code>) траты из
+              уведомлений автоматически спишутся с этой карты. Если оплата в GEL/EUR, к курсу добавится FX-комиссия.
+            </p>
+          </div>
+        )}
 
         <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
           <input

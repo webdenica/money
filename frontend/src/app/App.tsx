@@ -11,13 +11,16 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { AutomationSheet, type AutomationTab } from '../features/automation/AutomationSheet';
 import { CryptoPage } from '../features/crypto/CryptoPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { DepositsPage } from '../features/deposits/DepositsPage';
 import { SettingsSheet } from '../features/settings/SettingsSheet';
 import { HistoryPage } from '../features/transactions/HistoryPage';
 import { QuickOperationSheet, type QuickOpMode } from '../features/transactions/QuickOperationSheet';
+import { getApiBaseUrl, getAppKey } from '../shared/api/client';
 import { useAnalytics, useSyncPrices } from '../shared/hooks/usePortfolioQueries';
+import { isAndroidNative, updateCardSyncConfig } from '../shared/native/cardSync';
 import { formatRelativeSync } from '../shared/utils/format';
 
 const AnalyticsPage = lazy(() =>
@@ -37,9 +40,18 @@ export function App() {
   const [tab, setTab] = useState<NavTab>('dashboard');
   const [quickOp, setQuickOp] = useState<QuickOpMode | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [automationTab, setAutomationTab] = useState<AutomationTab | null>(null);
   const [message, setMessage] = useState('');
   const analytics = useAnalytics(30);
   const sync = useSyncPrices();
+
+  useEffect(() => {
+    if (!isAndroidNative()) return;
+    void updateCardSyncConfig({
+      apiBaseUrl: getApiBaseUrl(),
+      appKey: getAppKey(),
+    });
+  }, []);
 
   useEffect(() => {
     if (!message) return;
@@ -118,7 +130,13 @@ export function App() {
           </div>
         )}
         <div key={tab} className="view">
-          {tab === 'dashboard' && <DashboardPage onOpenQuickOp={setQuickOp} onNavigate={navigate} />}
+          {tab === 'dashboard' && (
+            <DashboardPage
+              onOpenQuickOp={setQuickOp}
+              onNavigate={navigate}
+              onOpenAutomation={setAutomationTab}
+            />
+          )}
           {tab === 'crypto' && <CryptoPage />}
           {tab === 'deposits' && <DepositsPage />}
           {tab === 'analytics' && (
@@ -138,7 +156,16 @@ export function App() {
         </div>
       )}
       {quickOp && <QuickOperationSheet open initialMode={quickOp} onClose={() => setQuickOp(null)} />}
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onOpenAutomation={setAutomationTab}
+      />
+      <AutomationSheet
+        open={automationTab !== null}
+        initialTab={automationTab ?? 'recurring'}
+        onClose={() => setAutomationTab(null)}
+      />
     </>
   );
 }

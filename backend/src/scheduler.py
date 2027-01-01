@@ -5,6 +5,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from apps.analytics.services import record_portfolio_snapshot
 from apps.assets.price_sync import sync_all_coin_prices
+from apps.automation.services import process_due_recurring_expenses
 from apps.deposits.services import process_daily_staking_accruals
 from config.database import AsyncSessionLocal
 from config.settings import get_settings
@@ -38,6 +39,21 @@ async def job_accrue_daily_staking() -> None:
         logger.exception("Scheduled daily staking accrual failed")
 
 
+async def job_process_recurring_expenses() -> None:
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await process_due_recurring_expenses(session)
+            if result.processed_count > 0:
+                await record_portfolio_snapshot(session)
+                logger.info(
+                    "Processed recurring expenses: count=%d total_usd=%s",
+                    result.processed_count,
+                    result.total_charged_usd,
+                )
+    except Exception:
+        logger.exception("Scheduled recurring expenses processing failed")
+
+
 def start_scheduler() -> None:
     settings = get_settings()
     if not settings.enable_scheduler or scheduler.running:
@@ -54,9 +70,15 @@ def start_scheduler() -> None:
         id="daily_staking_check",
         replace_existing=True,
     )
+    scheduler.add_job(
+        job_process_recurring_expenses,
+        trigger=IntervalTrigger(minutes=60),
+        id="recurring_expenses_check",
+        replace_existing=True,
+    )
     scheduler.start()
     logger.info(
-        "Scheduler started: price_sync=%dh staking_check=%dm",
+        "Scheduler started: price_sync=%dh staking_check=%dm recurring_check=60m",
         settings.price_sync_interval_hours,
         settings.staking_check_interval_minutes,
     )

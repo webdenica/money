@@ -8,6 +8,8 @@ export interface Account {
   currency: 'USD' | 'USDT';
   balance: string;
   is_default_main: boolean;
+  card_last4: string | null;
+  fx_fee_percent: string;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -217,4 +219,78 @@ export interface StakingSyncResult {
   total_days_accrued: number;
   total_profit_usd: string;
   synced_at: string;
+}
+
+export type RecurringKind = 'subscription' | 'bill';
+
+export interface RecurringExpense {
+  id: number;
+  name: string;
+  kind: RecurringKind;
+  category: string;
+  amount: string;
+  currency: string;
+  estimated_usd: string;
+  account_id: number;
+  account_name: string;
+  account_type: AccountType;
+  card_last4: string | null;
+  billing_day: number;
+  next_charge_date: string;
+  last_charged_at: string | null;
+  is_active: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecurringSummary {
+  items: RecurringExpense[];
+  active_count: number;
+  total_monthly_usd: string;
+}
+
+export interface RecurringProcessResult {
+  processed_count: number;
+  total_charged_usd: string;
+  synced_at: string;
+}
+
+export interface NotificationEvent {
+  id: number;
+  source_package: string;
+  title: string;
+  body: string;
+  card_last4: string | null;
+  merchant: string | null;
+  original_amount: string | null;
+  original_currency: string | null;
+  fx_rate_to_usd: string | null;
+  fx_fee_percent: string;
+  amount_usd: string | null;
+  account_id: number | null;
+  account_name: string | null;
+  transaction_id: number | null;
+  status: 'recorded' | 'duplicate' | 'unmatched_card' | 'ignored' | 'parse_error' | string;
+  status_reason: string | null;
+  notified_at: string;
+  created_at: string;
+}
+
+export interface NotificationIngestResult {
+  status: string;
+  reason: string | null;
+  card_last4: string | null;
+  merchant: string | null;
+  category: string | null;
+  tx_type: string | null;
+  original_amount: string | null;
+  original_currency: string | null;
+  fx_rate_to_usd: string | null;
+  fx_fee_percent: string;
+  amount_usd: string | null;
+  account_id: number | null;
+  account_name: string | null;
+  transaction_id: number | null;
+  event_id: number | null;
 }

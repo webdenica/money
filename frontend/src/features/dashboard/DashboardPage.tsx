@@ -3,6 +3,8 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  BellRing,
+  CalendarClock,
   ChevronRight,
   Coins,
   CreditCard,
@@ -22,10 +24,12 @@ import {
   useAccounts,
   useAnalytics,
   useHoldings,
+  useRecurringExpenses,
   useTransactions,
   useYieldPositions,
 } from '../../shared/hooks/usePortfolioQueries';
 import { formatCoinQty, formatSignedUsd, formatUsd, num } from '../../shared/utils/format';
+import type { AutomationTab } from '../automation/AutomationSheet';
 import type { QuickOpMode } from '../transactions/QuickOperationSheet';
 import { TransactionRow } from '../transactions/TransactionRow';
 import { AccountModal } from './AccountModal';
@@ -35,6 +39,7 @@ import './dashboard.css';
 interface DashboardPageProps {
   onOpenQuickOp: (mode: QuickOpMode) => void;
   onNavigate: (tab: 'crypto' | 'deposits' | 'analytics' | 'history') => void;
+  onOpenAutomation: (tab: AutomationTab) => void;
 }
 
 const actions = [
@@ -43,6 +48,12 @@ const actions = [
   ['transfer', 'Перевод', ArrowLeftRight],
   ['crypto', 'Обмен', Coins],
 ] as const;
+
+function formatShortDate(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}`;
+}
 
 function AccountArt({ type }: { type: Account['account_type'] }) {
   return (
@@ -61,12 +72,13 @@ function AccountArt({ type }: { type: Account['account_type'] }) {
   );
 }
 
-export function DashboardPage({ onOpenQuickOp, onNavigate }: DashboardPageProps) {
+export function DashboardPage({ onOpenQuickOp, onNavigate, onOpenAutomation }: DashboardPageProps) {
   const { data: analytics } = useAnalytics(30);
   const accounts = useAccounts();
   const positions = useYieldPositions(false);
   const { data: holdings = [] } = useHoldings();
   const transactions = useTransactions();
+  const recurring = useRecurringExpenses();
   const accountPanel = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [hidden, setHidden] = useState(() => sessionStorage.getItem('hideOverview') === '1');
@@ -77,6 +89,7 @@ export function DashboardPage({ onOpenQuickOp, onNavigate }: DashboardPageProps)
     num(summary?.crypto_unrealized_pnl_usd);
   const [whole, cents] = formatUsd(summary?.total_usd).split('.');
   const mask = (value: string) => (hidden ? '••••' : value);
+  const activeRecurring = (recurring.data?.items ?? []).filter((r) => r.is_active);
 
   return (
     <div className="dashboard">
@@ -174,7 +187,10 @@ export function DashboardPage({ onOpenQuickOp, onNavigate }: DashboardPageProps)
           >
             <AccountArt type={acc.account_type} />
             <span className="row-copy">
-              <strong>{acc.name}</strong>
+              <strong>
+                {acc.name}
+                {acc.card_last4 ? ` ••${acc.card_last4}` : ''}
+              </strong>
               <small>
                 {acc.location} · {acc.currency}
                 {acc.is_default_main && !/^основной/i.test(acc.name) && ' · Основной'}
@@ -269,6 +285,59 @@ export function DashboardPage({ onOpenQuickOp, onNavigate }: DashboardPageProps)
         )}
         {!positions.data && (
           <p className="unavailable">{positions.isError ? 'Вклады недоступны' : 'Загрузка…'}</p>
+        )}
+      </section>
+      <section className="panel portfolio">
+        <div className="panel-head">
+          <h2>
+            Подписки и автоучёт
+            {recurring.data && num(recurring.data.total_monthly_usd) > 0 && (
+              <span className="text-rose-400 font-semibold">
+                · -{mask(formatUsd(recurring.data.total_monthly_usd))}/мес
+              </span>
+            )}
+          </h2>
+          <div className="flex items-center gap-2">
+            <button className="more" onClick={() => onOpenAutomation('cards')}>
+              <BellRing size={15} /> Карты
+            </button>
+            <button
+              className="round"
+              aria-label="Управлять подписками"
+              title="Подписки и ежемесячные траты"
+              onClick={() => onOpenAutomation('recurring')}
+            >
+              <Plus size={19} />
+            </button>
+          </div>
+        </div>
+        {activeRecurring.slice(0, 4).map((item) => (
+          <button key={item.id} className="money-row" onClick={() => onOpenAutomation('recurring')}>
+            <span aria-hidden="true" className="tx-icon crypto">
+              <CalendarClock size={19} />
+            </span>
+            <span className="row-copy">
+              <strong>{item.name}</strong>
+              <small>
+                {item.account_name}
+                {item.card_last4 ? ` ••${item.card_last4}` : ''} · след. списание{' '}
+                {formatShortDate(item.next_charge_date)}
+              </small>
+            </span>
+            <span className="row-value">
+              <b className="loss">-{mask(formatUsd(item.estimated_usd))}</b>
+              <small>{item.billing_day}-го числа</small>
+            </span>
+          </button>
+        ))}
+        {activeRecurring.length === 0 && (
+          <button className="empty-action" onClick={() => onOpenAutomation('recurring')}>
+            <CalendarClock />
+            <span>
+              Аренда, подписки и автоучёт карт
+              <small>Настроить ежемесячные списания и перехват Google Кошелька / RedotPay</small>
+            </span>
+          </button>
         )}
       </section>
       {holdings.length > 0 && (

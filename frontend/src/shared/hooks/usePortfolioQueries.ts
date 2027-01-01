@@ -8,6 +8,8 @@ export const queryKeys = {
   yieldPositions: (includeClosed: boolean) => ['yieldPositions', includeClosed] as const,
   transactions: (txType?: string) => ['transactions', txType ?? 'all'] as const,
   analytics: (days: number) => ['analytics', days] as const,
+  recurring: ['recurring'] as const,
+  notificationEvents: ['notificationEvents'] as const,
 };
 
 export function useInvalidatePortfolio() {
@@ -19,6 +21,8 @@ export function useInvalidatePortfolio() {
     void qc.invalidateQueries({ queryKey: ['yieldPositions'] });
     void qc.invalidateQueries({ queryKey: ['transactions'] });
     void qc.invalidateQueries({ queryKey: ['analytics'] });
+    void qc.invalidateQueries({ queryKey: ['recurring'] });
+    void qc.invalidateQueries({ queryKey: ['notificationEvents'] });
   };
 }
 
@@ -52,6 +56,21 @@ export function useAnalytics(days = 30) {
   return useQuery({
     queryKey: queryKeys.analytics(days),
     queryFn: () => api.getAnalyticsOverview(days),
+  });
+}
+
+export function useRecurringExpenses() {
+  return useQuery({
+    queryKey: queryKeys.recurring,
+    queryFn: api.getRecurringExpenses,
+  });
+}
+
+export function useNotificationEvents(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.notificationEvents,
+    queryFn: () => api.getNotificationEvents(40),
+    enabled,
   });
 }
 

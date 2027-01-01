@@ -52,6 +52,8 @@ async def create_account(session: AsyncSession, payload: AccountCreate) -> Accou
         currency=currency,
         balance=round_usd(payload.balance),
         is_default_main=payload.is_default_main,
+        card_last4=payload.card_last4,
+        fx_fee_percent=payload.fx_fee_percent,
         notes=payload.notes,
     )
     session.add(account)
@@ -76,6 +78,10 @@ async def update_account(
         account.location = payload.location.strip()
     if payload.balance is not None:
         account.balance = round_usd(payload.balance)
+    if "card_last4" in payload.model_fields_set:
+        account.card_last4 = payload.card_last4
+    if payload.fx_fee_percent is not None:
+        account.fx_fee_percent = payload.fx_fee_percent
     if payload.notes is not None:
         account.notes = payload.notes
 
